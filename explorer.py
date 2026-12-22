@@ -26,13 +26,49 @@ def analyze(data):
     return dict(t=((stamps - stamps[0]) / 1e6).tolist(), channels=channels)
 
 
+def candidates(imu, wheels):
+    """Screen on wheel readings only, keeping times relative to the full IMU log."""
+    if wheels.ndim != 2 or wheels.shape[1] != 3 or not np.isfinite(wheels).all():
+        raise ValueError("Expected finite wheel timestamps and two readings")
+    delta = np.diff(wheels[:, 0])
+    if (delta <= 0).any():
+        raise ValueError("Wheel timestamps must increase")
+    quiet = np.all(np.abs(wheels[:, 1:]) <= 0.05, axis=1)
+    starts = np.flatnonzero(quiet & np.r_[True, ~quiet[:-1] | (delta > 250000)])
+    ends = np.flatnonzero(quiet & np.r_[~quiet[1:] | (delta > 250000), True])
+    windows = []
+    for a, b in zip(starts, ends):
+        if wheels[b, 0] - wheels[a, 0] < 5000000:
+            continue
+        lo = np.searchsorted(imu[:, 0], wheels[a, 0])
+        hi = np.searchsorted(imu[:, 0], wheels[b, 0], side="right")
+        part = imu[lo:hi]
+        if (len(part) < 2 or part[-1, 0] - part[0, 0] < 5000000
+                or np.diff(part[:, 0]).max() > 250000):
+            continue
+        window = analyze(part)
+        window["t"] = ((part[:, 0] - imu[0, 0]) / 1e6).tolist()
+        windows.append(window)
+    return windows
+
+
 def load(archive):
     with tarfile.open(archive, "r:gz") as bundle:
         members = [m for m in bundle if m.isfile() and Path(m.name).name == "ms25.csv"]
         if len(members) != 1:
             raise ValueError("Expected one ms25.csv")
         with bundle.extractfile(members[0]) as stream:
-            return analyze(np.loadtxt(stream, delimiter=",", ndmin=2))
+            imu = np.loadtxt(stream, delimiter=",", ndmin=2)
+        result = analyze(imu)
+        wheels = [m for m in bundle if m.isfile() and Path(m.name).name == "wheels.csv"]
+        if len(wheels) > 1:
+            raise ValueError("Ambiguous wheels.csv")
+        result["windows"] = []
+        result["hasWheels"] = bool(wheels)
+        if wheels:
+            with bundle.extractfile(wheels[0]) as stream:
+                result["windows"] = candidates(imu, np.loadtxt(stream, delimiter=",", ndmin=2))
+        return result
 
 
 def build(sessions, output):

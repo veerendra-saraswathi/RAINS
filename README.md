@@ -112,3 +112,16 @@ Select a channel in the table and switch between time series and
 distribution. Zooming leaves the full-session statistics unchanged.
 Every sample has equal weight regardless of time interval. Population
 standard deviation includes vehicle motion. No bias calibration is applied.
+
+### Low-motion candidates
+
+The Interval menu compares statistics from a selected interval with the
+full recording's population standard deviation (Full SD). Chart times stay
+relative to the start of the IMU log. Zooming alone does not recompute statistics.
+
+The screen uses an exploratory threshold of 0.05 in the original wheels.csv
+units for both absolute readings. Both the wheel run and the enclosed IMU
+samples must span at least 5 seconds. Wheel gaps over 250 ms split a run.
+An IMU gap over 250 ms excludes the candidate. The screen assumes a common
+timestamp basis. It cannot exclude slow movement, vibration or wheel slip.
+Use a verified stationary recording for noise or bias studies.
