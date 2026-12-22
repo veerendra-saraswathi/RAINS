@@ -90,3 +90,25 @@ replaces this generated report. Use `--root PATH` for a different cache.
 The tool reads only local files. Rows are counted separately across
 streams with different sampling rates. Max step is the largest interval
 between consecutive timestamps in file order.
+
+## Interactive IMU explorer
+
+With Python 3.10+ and NumPy and Plotly installed, run from this checkout:
+
+```sh
+python3 explorer.py 2012-04-29 2013-01-10
+open imu-explorer.html
+```
+
+If needed, install the optional visualization dependencies with
+`python3 -m pip install numpy plotly` in a virtual environment.
+The explorer tests also use these packages. The generated HTML embeds
+the selected IMU data and Plotly locally. Keep it out of Git. Each run
+replaces the generated file. Use --root to select a different NCLT cache.
+
+The explorer uses ms25.csv columns 5–7 for acceleration and 8–10 for
+angular rate (1-based). Each session starts at elapsed time zero.
+Select a channel in the table and switch between time series and
+distribution. Zooming leaves the full-session statistics unchanged.
+Every sample has equal weight regardless of time interval. Population
+standard deviation includes vehicle motion. No bias calibration is applied.

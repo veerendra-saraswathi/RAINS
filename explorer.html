@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAINS · IMU explorer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#142f43;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums}
+main{max-width:1200px;margin:auto;padding:26px 3%}header,nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+b{letter-spacing:.15em;color:#086967;font-size:13px}h1{font-size:32px;margin:2px 0}h2{font-size:18px;margin:0}
+section{background:white;border:1px solid #dce3eb;margin:16px 0;padding:18px;border-radius:14px;overflow:auto}
+button,select{font:inherit;cursor:pointer;color:inherit;background:white;border:1px solid #b9c9d6;border-radius:7px;padding:6px 12px}
+button:hover,button[aria-pressed=true]{color:white;background:#076d69}p,footer{color:#506476;margin:6px 0}
+table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right}th,td{padding:7px 12px;border-bottom:1px solid #edf0f4}
+th:first-child{text-align:left}tr.active{background:#e1f5f0}#plot{height:375px;min-width:310px}a{color:#076d69}
+</style>
+<script>/*PLOTLY*/</script>
+<main><header><div><b>RAINS / NCLT</b><h1>IMU explorer</h1></div>
+<label>Recording <select id="day"></select></label></header>
+<section><nav><h2 id="title"></h2><div><button id="line">Time series</button> <button id="hist">Distribution</button></div></nav>
+<p id="info"></p><div id="plot"></div><p id="hint"></p></section>
+<section><h2>Full recording statistics</h2><p>Select a channel below to change the chart. Statistics include motion and gravity.</p>
+<table><thead><tr><th>Channel</th><th>Unit</th><th>Mean</th><th>Population SD</th><th>Min</th><th>Median</th><th>Max</th></tr></thead><tbody id="rows"></tbody></table></section>
+<footer>These values describe recorded motion and do not estimate stationary noise or bias.
+Source: <a href="https://robots.engin.umich.edu/nclt/">University of Michigan NCLT</a>, Carlevaris-Bianco, Ushani &amp; Eustice (2016).</footer></main>
+<script>
+const data=/*DATA*/, el=id=>document.getElementById(id);
+let axis=0, distribution=false;
+for(const key of Object.keys(data)) el('day').add(new Option(key,key));
+function draw(){
+ const key=el('day').value, s=data[key], c=s.channels[axis];
+ el('title').textContent=c.label+' · '+c.unit;
+ el('info').textContent=s.t.length.toLocaleString('en-US')+' samples · '+s.t.at(-1).toFixed(2)+' seconds · ms25.csv';
+ el('rows').innerHTML=s.channels.map((v,i)=>`<tr class="${axis===i?'active':''}"><th><button aria-pressed="${axis===i}" data-axis="${i}">${v.label}</button></th><td>${v.unit}</td>${v.stats.map(x=>'<td>'+x.toFixed(6)+'</td>').join('')}</tr>`).join('');
+ el('line').setAttribute('aria-pressed',!distribution);
+ el('hist').setAttribute('aria-pressed',distribution);
+ el('hint').textContent=distribution?'Bars count samples in each interval.':'Drag to zoom or use the lower slider. Double-click to reset.';
+ const trace=distribution?{type:'histogram',x:c.y,nbinsx:80,marker:{color:'#0c807a'}}:
+ {type:'scatter',mode:'lines',x:s.t,y:c.y,line:{width:1.2,color:'#0c716e'},hovertemplate:'%{x:.3f} s · %{y:.6f}<extra></extra>'};
+ const style={gridcolor:'#e6edf2',zerolinecolor:'#aec1ce'};
+ Plotly.react('plot',[trace],{margin:{l:74,r:20,t:32,b:55},font:{family:'system-ui',color:'#264559'},
+ xaxis:{...style,title:{text:distribution?c.unit:'Elapsed time (s)'},rangeslider:{visible:!distribution,thickness:.13}},
+ yaxis:{...style,title:{text:distribution?'Samples':c.unit}},uirevision:key+axis+distribution},
+ {responsive:true,displaylogo:false});
+}
+el('rows').onclick=e=>{if(e.target.matches('button')){axis=Number(e.target.dataset.axis);draw()}};
+el('day').onchange=draw;
+el('hist').onclick=()=>{distribution=true;draw()};
+el('line').onclick=()=>{distribution=false;draw()};
+draw();
+</script></html>
