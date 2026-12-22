@@ -59,3 +59,16 @@ All scenarios share the same underlying values for a given seed and length.
 The independent uniform values use arbitrary ranges of ±0.001 rad/s and
 ±0.01 m/s². These are software test inputs only. They do not model gravity,
 motion, sensor orientation or measured device performance.
+
+## NCLT session inspection
+
+From the project root run `python3 nclt.py` (Python 3.10+ and curl).
+The two downloads stay in data/nclt/2013-01-10 and are reused on reruns.
+The tool checks gzip integrity, lists CSVs and reads the IMU and reference
+without unpacking the archive. Inspect the reported anomalies before using
+the data. An overlapping time span does not establish synchronization.
+NCLT timestamps are microseconds. Its single three-axis IMU uses a different
+schema from the synthetic 12-channel logs. No channels are duplicated.
+
+Source and license: [University of Michigan NCLT](https://robots.engin.umich.edu/nclt/),
+Carlevaris-Bianco, Ushani and Eustice (2016). The reference is SLAM-derived.
