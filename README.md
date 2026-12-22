@@ -72,3 +72,12 @@ schema from the synthetic 12-channel logs. No channels are duplicated.
 
 Source and license: [University of Michigan NCLT](https://robots.engin.umich.edu/nclt/),
 Carlevaris-Bianco, Ushani and Eustice (2016). The reference is SLAM-derived.
+
+Pass session dates to compare logs, e.g.
+`python3 nclt.py 2013-01-10 2012-04-29`. Each uncached date downloads
+both files. With no dates, only 2013-01-10 is inspected. The tool also
+checks gps.csv, gps_rtk.csv and kvh.csv when present. Step offsets are
+relative to each stream's first record. Column numbers include the timestamp.
+Nonfinite fields and irregular sampling warrant inspection. Neither alone
+establishes a sensor failure. Whole-session variation includes motion and
+cannot be interpreted as stationary noise or bias.

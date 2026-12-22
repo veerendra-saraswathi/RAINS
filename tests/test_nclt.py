@@ -33,3 +33,10 @@ class NcltTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             inspect_csv(io.StringIO("2,0\n2,nan\n1,0"), "demo", 2)
         self.assertIn("1 repeated timestamps, 1 backwards, 1 nonfinite", out.getvalue())
+
+    def test_longest_step_and_missing_columns(self):
+        data = "100,1,nan\n1100,inf,nan\n101100,1,0"
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            inspect_csv(io.StringIO(data), "test", 3)
+        self.assertIn("100.000 ms at +0.001 s", out.getvalue())
+        self.assertIn("{2: 1, 3: 2}", out.getvalue())

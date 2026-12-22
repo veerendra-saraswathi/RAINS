@@ -1,5 +1,7 @@
-"""Fetch and inspect the University of Michigan NCLT 2013-01-10 session."""
+"""Fetch and inspect University of Michigan NCLT sessions."""
+import argparse
 import csv
+from datetime import date
 import gzip
 import io
 import math
@@ -9,8 +11,7 @@ import tempfile
 from pathlib import Path
 
 BASE = "https://s3.us-east-2.amazonaws.com/nclt.perl.engin.umich.edu/"
-SENSORS = "sensor_data/2013-01-10_sen.tar.gz"
-REFERENCE = "ground_truth/groundtruth_2013-01-10.csv"
+OPTIONAL = {"gps.csv": 8, "gps_rtk.csv": 8, "kvh.csv": 2}
 
 
 def fetch(folder, key):
@@ -28,6 +29,8 @@ def inspect_csv(stream, name, width):
     previous = None
     repeats = backwards = nonfinite = 0
     count = 0
+    missing = [0] * (width - 1)
+    largest = None
     for count, row in enumerate(csv.reader(stream, strict=True), 1):
         if len(row) != width or not row[0].strip().isdecimal():
             raise ValueError(f"{name} row {count}: expected timestamp and {width-1} fields")
@@ -37,12 +40,24 @@ def inspect_csv(stream, name, width):
         else:
             repeats += stamp == previous
             backwards += stamp < previous
+            if largest is None or stamp - previous > largest:
+                largest = stamp - previous
+                gap_start = previous - first
         previous = stamp
-        nonfinite += not all(math.isfinite(float(x)) for x in row[1:])
+        bad = False
+        for index, value in enumerate(row[1:]):
+            if not math.isfinite(float(value)):
+                missing[index] += 1
+                bad = True
+        nonfinite += bad
     if count < 2:
         raise ValueError(f"{name}: too few samples")
     print(f"{name}: {count} rows, {width} columns, {(previous-first)/1e6:.3f} s, "
           f"{repeats} repeated timestamps, {backwards} backwards, {nonfinite} nonfinite rows")
+    print(f"  longest step {largest/1000:.3f} ms at +{gap_start/1e6:.3f} s")
+    if any(missing):
+        print("  nonfinite counts by CSV column (1-based):",
+              {i: n for i, n in enumerate(missing, 2) if n})
     return first, previous
 
 
@@ -56,8 +71,13 @@ def inspect_session(archive, reference):
         imu = [m for m in files if Path(m.name).name == "ms25.csv"]
         if len(imu) != 1:
             raise ValueError("expected one ms25.csv")
-        with io.TextIOWrapper(bundle.extractfile(imu[0])) as stream:
-            a, b = inspect_csv(stream, "ms25.csv", 10)
+        for member in files:
+            name = Path(member.name).name
+            if name == "ms25.csv" or name in OPTIONAL:
+                with io.TextIOWrapper(bundle.extractfile(member)) as stream:
+                    bounds = inspect_csv(stream, name, OPTIONAL.get(name, 10))
+                if name == "ms25.csv":
+                    a, b = bounds
     with reference.open() as stream:
         c, d = inspect_csv(stream, reference.name, 7)
     overlap = min(b, d) - max(a, c)
@@ -66,11 +86,21 @@ def inspect_session(archive, reference):
     print(f"Overlap of first-to-last intervals: {overlap/1e6:.3f} s")
 
 
-if __name__ == "__main__":
-    folder = Path("data/nclt/2013-01-10")
+def run_session(session):
+    folder = Path("data/nclt") / session
     folder.mkdir(parents=True, exist_ok=True)
+    archive = fetch(folder, f"sensor_data/{session}_sen.tar.gz")
+    reference = fetch(folder, f"ground_truth/groundtruth_{session}.csv")
+    inspect_session(archive, reference)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("sessions", nargs="*", type=date.fromisoformat, metavar="YYYY-MM-DD")
+    args = parser.parse_args()
     try:
-        inspect_session(fetch(folder, SENSORS), fetch(folder, REFERENCE))
+        for session in args.sessions or [date(2013, 1, 10)]:
+            run_session(session.isoformat())
     except (OSError, EOFError, tarfile.TarError, csv.Error, ValueError,
             subprocess.CalledProcessError) as error:
         raise SystemExit(f"NCLT import failed: {error}")
