@@ -35,3 +35,27 @@ channel count, elapsed time and the shortest and longest intervals. Uneven
 spacing is reported and allowed. Data errors exit with status 1 and print
 the first issue to stderr. A valid file says nothing about sensor health,
 navigation accuracy or fault isolation. Keep real datasets outside Git.
+
+## Milestone 2 — Reproducible synthetic logs
+
+```sh
+folder=$(mktemp -d)
+python3 rains.py generate "$folder/gap.csv" --scenario gap --samples 1000 --seed 42
+python3 rains.py check "$folder/gap.csv"
+```
+
+The default regular fixture has 1,000 rows at 10 ms intervals and seed 42.
+Use at least three samples. With identical parameters and Python version,
+reruns produce identical bytes. Use a new filename for each run.
+
+| Scenario | Change at zero-based index samples // 2 | Expected check |
+| --- | --- | --- |
+| regular | None | Pass, 10 ms steps |
+| gap | Drop one row | Pass, maximum step 20 ms, one fewer row |
+| duplicate | Repeat the previous timestamp | Fail on time_ns |
+| missing | Blank the last value | Fail on accel_6 |
+
+All scenarios share the same underlying values for a given seed and length.
+The independent uniform values use arbitrary ranges of ±0.001 rad/s and
+±0.01 m/s². These are software test inputs only. They do not model gravity,
+motion, sensor orientation or measured device performance.

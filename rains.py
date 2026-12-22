@@ -4,6 +4,7 @@ import argparse
 import csv
 import json
 import math
+import random
 import sys
 from pathlib import Path
 
@@ -18,6 +19,32 @@ def demo(path):
         writer.writerow(HEADER)
         for i in range(100):
             writer.writerow([i * 10_000_000, *[(i + j) / 1000 for j in range(12)]])
+
+
+SCENARIOS = ("regular", "gap", "duplicate", "missing")
+
+
+def generate(path, scenario="regular", samples=1000, seed=42):
+    """Write deterministic test data with one optional midpoint anomaly."""
+    if scenario not in SCENARIOS or samples < 3:
+        raise ValueError("choose a supported scenario and at least 3 samples")
+    rng = random.Random(seed)
+    with path.open("x", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(HEADER)
+        for i in range(samples):
+            # Draw all channels even for a dropped row so other rows stay identical.
+            values = [f"{(rng.random() - 0.5) * scale:.8f}"
+                      for scale in (0.002,) * 6 + (0.02,) * 6]
+            stamp = i * 10_000_000
+            if i == samples // 2:
+                if scenario == "gap":
+                    continue
+                if scenario == "duplicate":
+                    stamp -= 10_000_000
+                if scenario == "missing":
+                    values[-1] = ""
+            writer.writerow([stamp, *values])
 
 
 def check(stream):
@@ -58,12 +85,20 @@ def check(stream):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["demo", "check"])
-    parser.add_argument("path", type=Path)
+    commands = parser.add_subparsers(dest="action", required=True)
+    for action in ("demo", "check", "generate"):
+        command = commands.add_parser(action)
+        command.add_argument("path", type=Path)
+        if action == "generate":
+            command.add_argument("--scenario", choices=SCENARIOS, default="regular")
+            command.add_argument("--samples", type=int, default=1000)
+            command.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
     try:
         if args.action == "demo":
             demo(args.path)
+        elif args.action == "generate":
+            generate(args.path, args.scenario, args.samples, args.seed)
         else:
             with args.path.open(newline="", encoding="utf-8-sig") as stream:
                 print(json.dumps(check(stream), indent=2))
