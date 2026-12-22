@@ -81,3 +81,12 @@ relative to each stream's first record. Column numbers include the timestamp.
 Nonfinite fields and irregular sampling warrant inspection. Neither alone
 establishes a sensor failure. Whole-session variation includes motion and
 cannot be interpreted as stationary noise or bias.
+
+## Offline quality report
+
+Run `python3 report.py 2012-04-29 2013-01-10` from the checkout after
+downloading both dates. On macOS use `open nclt-report.html`. Each run
+replaces this generated report. Use `--root PATH` for a different cache.
+The tool reads only local files. Rows are counted separately across
+streams with different sampling rates. Max step is the largest interval
+between consecutive timestamps in file order.

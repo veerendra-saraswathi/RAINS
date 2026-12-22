@@ -25,7 +25,7 @@ def fetch(folder, key):
     return target
 
 
-def inspect_csv(stream, name, width):
+def inspect_csv(stream, name, width, summaries=None):
     previous = None
     repeats = backwards = nonfinite = 0
     count = 0
@@ -58,10 +58,16 @@ def inspect_csv(stream, name, width):
     if any(missing):
         print("  nonfinite counts by CSV column (1-based):",
               {i: n for i, n in enumerate(missing, 2) if n})
+    if summaries is not None:
+        summaries.append(dict(name=name, rows=count, nonfinite=nonfinite,
+                              duration_us=previous-first, max_step_us=largest,
+                              repeats=repeats, backwards=backwards,
+                              columns={i: n for i, n in enumerate(missing, 2) if n}))
     return first, previous
 
 
 def inspect_session(archive, reference):
+    summaries = []
     with gzip.open(archive) as stream:
         while stream.read(1024 * 1024):
             pass
@@ -75,15 +81,16 @@ def inspect_session(archive, reference):
             name = Path(member.name).name
             if name == "ms25.csv" or name in OPTIONAL:
                 with io.TextIOWrapper(bundle.extractfile(member)) as stream:
-                    bounds = inspect_csv(stream, name, OPTIONAL.get(name, 10))
+                    bounds = inspect_csv(stream, name, OPTIONAL.get(name, 10), summaries)
                 if name == "ms25.csv":
                     a, b = bounds
     with reference.open() as stream:
-        c, d = inspect_csv(stream, reference.name, 7)
+        c, d = inspect_csv(stream, reference.name, 7, summaries)
     overlap = min(b, d) - max(a, c)
     if overlap <= 0:
         raise ValueError("no overlapping time span")
     print(f"Overlap of first-to-last intervals: {overlap/1e6:.3f} s")
+    return summaries
 
 
 def run_session(session):
